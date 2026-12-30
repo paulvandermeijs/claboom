@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <title>Claboom</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #e8dac8;
+        color: #2b2523;
+        font: 600 18px/1.4 ui-rounded, system-ui, sans-serif;
+      }
+      canvas {
+        display: block;
+        outline: none;
+        touch-action: none;
+      }
+      #status {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        text-align: center;
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="status" role="status">Kneading the clay…</div>
+    <script type="module">
+      import init from "./claboom.js";
+
+      const status = document.getElementById("status");
+      // Bevy adds its canvas when it is ready to draw.
+      new MutationObserver((_, observer) => {
+        if (document.querySelector("canvas")) {
+          status.remove();
+          observer.disconnect();
+        }
+      }).observe(document.body, { childList: true });
+
+      init({ module_or_path: "./claboom_bg.wasm" }).catch((error) => {
+        // Winit leaves its event loop by throwing; that is not a failure.
+        if (String(error).includes("Using exceptions for control flow")) return;
+        console.error(error);
+        status.textContent = "The game could not start in this browser. It needs WebGL 2.";
+      });
+    </script>
+  </body>
+</html>

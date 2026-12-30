@@ -1,0 +1,47 @@
+[package]
+name = "claboom"
+version = "0.1.0"
+edition = "2024"
+description = "A turn-based artillery game sculpted in clay"
+repository = "https://github.com/paulvandermeijs/claboom"
+
+[dependencies]
+bevy = { version = "0.20.1", default-features = false, features = ["std", "default_app", "default_font", "bevy_winit", "multi_threaded", "webgl2", "x11", "wayland", "keyboard", "mouse", "touch", "bevy_render", "bevy_core_pipeline", "bevy_pbr", "bevy_post_process", "bevy_anti_alias", "bevy_light", "bevy_ui_render", "ui_api", "bevy_audio", "wav", "png", "bevy_ui_widgets", "ui_picking"] }
+bevy_rapier3d = { version = "0.37.0", default-features = false, features = ["dim3", "async-collider"] }
+rand = "0.10.5"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+# Bevy passes system parameters by value and queries have long types.
+needless_pass_by_value = "allow"
+type_complexity = "allow"
+too_many_arguments = "allow"
+# Grid and mesh code converts between floats and indices everywhere.
+cast_possible_truncation = "allow"
+cast_possible_wrap = "allow"
+cast_precision_loss = "allow"
+cast_sign_loss = "allow"
+# Short vector maths names such as x0 and x1 are clearer than long ones.
+many_single_char_names = "allow"
+similar_names = "allow"
+
+# Physics and meshing are too slow without optimisation.
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 3
+debug = false
+
+[profile.release]
+lto = true
+strip = true
+
+# Small download for the browser build.
+[profile.wasm]
+inherits = "release"
+opt-level = "s"
+# wasm-bindgen reads a section that stripping removes, and strips the rest.
+strip = false
