@@ -4,6 +4,7 @@
 //! closer for a shot that is going to be a direct hit.
 
 mod scene;
+mod view;
 
 use bevy::{
     camera::{CameraUpdateSystems, Exposure, Hdr},
@@ -15,12 +16,15 @@ use rand::seq::IndexedRandom;
 
 use crate::{
     AppState,
+    ballistics::DirectHit,
     lens::Lens,
     shell::Shell,
     stop_motion::{PoseSystems, on_frame},
+    tank::Tank,
     terrain::Terrain,
 };
-use scene::{Angle, Scene, View};
+use scene::{Angle, Scene, Sighting};
+use view::View;
 
 /// Seconds the camera needs to get in place before the tank fires.
 pub const CUE: f32 = 1.0;
@@ -58,21 +62,25 @@ impl Plugin for CameraPlugin {
 #[derive(Resource, Default)]
 pub struct Director {
     scene: Option<Scene>,
+    /// The tank that is going to be hit.
+    target: Option<Entity>,
     last_angle: Option<Angle>,
     view: View,
 }
 
 impl Director {
-    /// Starts a scene about a shot from `shooter` that will hit `target`.
-    pub fn cue(&mut self, terrain: &Terrain, shooter: Vec3, target: Vec3) {
+    /// Starts a scene about a shot from a tank at `shooter` that will hit the
+    /// tank at `target`.
+    pub fn cue(&mut self, terrain: &Terrain, hit: DirectHit, (shooter, target): (Vec3, Vec3)) {
         let angles: Vec<Angle> = Angle::ALL
             .into_iter()
-            .filter(|angle| Some(*angle) != self.last_angle)
+            .filter(|angle| Some(*angle) != self.last_angle && angle.suits(hit.seconds))
             .collect();
         let Some(angle) = angles.choose(&mut rand::rng()).copied() else {
             return;
         };
         self.last_angle = Some(angle);
+        self.target = Some(hit.tank);
         self.scene = Some(Scene::new(angle, terrain, (shooter, target), self.view));
     }
 
@@ -108,7 +116,9 @@ fn direct(
     mut director: ResMut<Director>,
     mut last_picture: Local<f32>,
     windows: Query<&Window>,
+    terrain: Option<Res<Terrain>>,
     shells: Query<&Transform, (With<Shell>, Without<Camera3d>)>,
+    tanks: Query<&Transform, (With<Tank>, Without<Camera3d>)>,
     mut cameras: Query<(&mut Transform, &mut Projection), With<Camera3d>>,
     mut shadows: Query<&mut CascadeShadowConfig>,
 ) {
@@ -120,10 +130,14 @@ fn direct(
     *last_picture = time.elapsed_secs();
     let aspect = window.width() / window.height().max(1.0);
     let home = home(aspect);
-    let shell = shells.iter().next().map(|pose| pose.translation);
-    let view = match &mut director.scene {
-        Some(scene) => scene.advance(seconds, shell, home, aspect),
-        None => Some(home),
+    let target = director.target.and_then(|target| tanks.get(target).ok());
+    let sighting = Sighting {
+        shells: shells.iter().map(|pose| pose.translation).collect(),
+        target: target.map(|pose| pose.translation),
+    };
+    let view = match (&mut director.scene, terrain) {
+        (Some(scene), Some(terrain)) => scene.advance(seconds, &sighting, &terrain, (home, aspect)),
+        _ => Some(home),
     };
     if view.is_none() {
         director.scene = None;

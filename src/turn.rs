@@ -163,8 +163,10 @@ fn take_request(
     let weapon = players.0[turn.player].weapon;
     let hit = range.direct_hit(weapon, tank.muzzle(pose.translation));
     turn.phase = Phase::Ready(0.0);
-    if let Some((_, _, target)) = hit.and_then(|hit| tanks.get(hit).ok()) {
-        director.cue(&terrain, pose.translation, target.translation);
+    let target = hit.and_then(|hit| Some((hit, tanks.get(hit.tank).ok()?)));
+    if let Some((hit, (_, _, target))) = target {
+        let places = (pose.translation, target.translation);
+        director.cue(&terrain, hit, places);
         turn.phase = Phase::Ready(camera::CUE);
     }
 }
