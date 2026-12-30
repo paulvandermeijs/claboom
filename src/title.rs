@@ -13,10 +13,10 @@ use crate::{
 };
 
 const THICKNESS: f32 = 0.36;
-const SPACING: f32 = 3.05;
-const HEIGHT: f32 = 12.6;
+const SPACING: f32 = 4.6;
+const HEIGHT: f32 = 19.0;
 /// In front of the landscape, so that the letters cast a shadow on it.
-const DEPTH: f32 = 3.0;
+const DEPTH: f32 = 4.0;
 
 const LETTERS: [(char, Paint); 7] = [
     ('C', Paint::Red),
@@ -63,11 +63,11 @@ fn spawn_letters(
 
 fn rest_pose(place: f32) -> Transform {
     // The letters stand on a gentle arch.
-    let y = HEIGHT - place * place * 0.13;
+    let y = HEIGHT - place * place * 0.2;
 
     Transform::from_xyz(place * SPACING, y, DEPTH)
         .with_rotation(Quat::from_rotation_z(-place * 0.045))
-        .with_scale(Vec3::splat(1.18))
+        .with_scale(Vec3::splat(1.78))
 }
 
 fn wobble(time: Res<Time>, mut letters: Query<(&Letter, &mut Transform)>) {
@@ -75,7 +75,7 @@ fn wobble(time: Res<Time>, mut letters: Query<(&Letter, &mut Transform)>) {
     for (letter, mut pose) in &mut letters {
         let rest = rest_pose(letter.0);
         let phase = t * 2.2 + letter.0 * 1.1;
-        pose.translation.y = rest.translation.y + 0.13 * phase.sin();
+        pose.translation.y = rest.translation.y + 0.2 * phase.sin();
         pose.rotation = rest.rotation * Quat::from_rotation_z(0.05 * (phase * 0.8).cos());
     }
 }

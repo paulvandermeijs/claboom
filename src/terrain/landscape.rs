@@ -14,9 +14,9 @@ const CELL: f32 = 0.17;
 /// Front, back and top of the block of clay.
 const FRONT: f32 = 1.7;
 const BACK: f32 = -3.0;
-const TOP: f32 = 13.5;
+const TOP: f32 = 18.0;
 /// The highest and lowest ground a landscape starts with.
-const HILLS: std::ops::RangeInclusive<f32> = 2.2..=8.6;
+const HILLS: std::ops::RangeInclusive<f32> = 2.2..=12.5;
 
 /// A set of clay colours for the landscape.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -80,7 +80,7 @@ impl Heights {
             low: 0.0,
             high: 1.0,
         };
-        let raw = || (-36..=36).map(|x| heights.raw(x as f32 * 0.5));
+        let raw = || (-54..=54).map(|x| heights.raw(x as f32 / 54.0 * HALF_WIDTH));
         let low = raw().fold(f32::MAX, f32::min);
         let high = raw().fold(f32::MIN, f32::max);
         heights.low = low;
@@ -136,9 +136,9 @@ mod tests {
     fn landscape_spans_the_table_between_floor_and_ceiling() {
         let field = sculpt(Theme::Meadow, 3);
 
-        for x in -16..=16 {
+        for x in -25..=25 {
             let height = field.surface(x as f32, 0.0).expect("clay everywhere");
-            assert!((1.0..11.0).contains(&height));
+            assert!((1.0..16.0).contains(&height));
         }
     }
 

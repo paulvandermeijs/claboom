@@ -2,7 +2,9 @@
 //!
 //! A turn-based artillery game on a table, sculpted in clay.
 
+mod ballistics;
 mod blast;
+mod camera;
 mod capture;
 mod clay;
 mod computer;
@@ -60,6 +62,7 @@ fn main() -> AppExit {
             physics::PhysicsPlugin,
             clay::ClayPlugin,
             lens::LensPlugin,
+            camera::CameraPlugin,
             stage::StagePlugin,
             terrain::TerrainPlugin,
         ))

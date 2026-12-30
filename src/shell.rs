@@ -122,6 +122,16 @@ impl ShellSpawner<'_> {
     }
 }
 
+/// The parts of a shell that falls apart into `count` pieces.
+pub fn fan(count: u32, position: Vec3, velocity: Vec3) -> impl Iterator<Item = (Vec3, Vec3)> {
+    let middle = (count as f32 - 1.0) * 0.5;
+
+    (0..count).map(move |i| {
+        let side = Vec3::X * (i as f32 - middle);
+        (position + side * 0.55, velocity + side * 1.3)
+    })
+}
+
 // Helper functions
 
 fn fly(wind: Res<Wind>, mut shells: Query<(&mut Shell, &mut Velocity)>) {
@@ -190,17 +200,13 @@ fn split(
             continue;
         }
         commands.entity(entity).despawn();
-        let middle = (count as f32 - 1.0) * 0.5;
-        for i in 0..count {
-            let side = i as f32 - middle;
-            let position = pose.translation + Vec3::X * side * 0.55;
-            let velocity = velocity.linear + Vec3::X * side * 1.3;
+        for part in fan(count, pose.translation, velocity.linear) {
             spawner.spawn(
                 &mut commands,
                 shell.weapon,
                 Behaviour::Burst,
                 shell.owner,
-                (position, velocity),
+                part,
             );
         }
     }

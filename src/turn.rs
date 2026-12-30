@@ -8,7 +8,9 @@ use rand::{RngExt, seq::SliceRandom};
 
 use crate::{
     AppState,
+    ballistics::Range,
     blast::Blast,
+    camera::{self, Director},
     clay::ClayMaterials,
     lumps::Lumps,
     players::Players,
@@ -21,7 +23,7 @@ const STRONGEST_WIND: f32 = 4.0;
 /// Seconds of calm before the next turn, or before the scores.
 const PAUSE: f32 = 0.9;
 /// A shot that keeps things moving longer than this no longer holds up play.
-const LONGEST_SHOT: f32 = 14.0;
+const LONGEST_SHOT: f32 = 15.0;
 
 pub struct TurnPlugin;
 
@@ -34,7 +36,7 @@ impl Plugin for TurnPlugin {
             .add_systems(OnEnter(AppState::Battle), start_round)
             .add_systems(
                 FixedUpdate,
-                (fire, wait_for_calm)
+                (take_request, fire, wait_for_calm)
                     .chain()
                     .after(PhysicsSet::Writeback)
                     .run_if(in_state(AppState::Battle)),
@@ -64,6 +66,8 @@ enum Phase {
     /// The current player is aiming.
     #[default]
     Aim,
+    /// The barrel is set. Holds the seconds until it fires.
+    Ready(f32),
     /// A shot is on its way. Holds the seconds of the shot and of calm.
     Shot { elapsed: f32, calm: f32 },
 }
@@ -131,9 +135,43 @@ fn places(count: usize, rng: &mut impl RngExt) -> Vec<f32> {
     places
 }
 
-fn fire(
-    mut commands: Commands,
+/// Fires at once, unless the camera wants to see this one from up close.
+fn take_request(
     mut requests: MessageReader<FireRequest>,
+    mut turn: ResMut<Turn>,
+    mut director: ResMut<Director>,
+    players: Res<Players>,
+    wind: Res<Wind>,
+    terrain: Res<Terrain>,
+    tanks: Query<(Entity, &Tank, &Transform)>,
+) {
+    if requests.read().count() == 0 || turn.is_shot() {
+        return;
+    }
+    let current = tanks.iter().find(|(_, tank, _)| tank.player == turn.player);
+    let Some((shooter, tank, pose)) = current else {
+        return;
+    };
+    let others = tanks.iter().filter(|(entity, ..)| *entity != shooter);
+    let range = Range {
+        wind: wind.0,
+        terrain: &terrain,
+        tanks: others
+            .map(|(entity, _, pose)| (entity, pose.translation))
+            .collect(),
+    };
+    let weapon = players.0[turn.player].weapon;
+    let hit = range.direct_hit(weapon, tank.muzzle(pose.translation));
+    turn.phase = Phase::Ready(0.0);
+    if let Some((_, _, target)) = hit.and_then(|hit| tanks.get(hit).ok()) {
+        director.cue(&terrain, pose.translation, target.translation);
+        turn.phase = Phase::Ready(camera::CUE);
+    }
+}
+
+fn fire(
+    time: Res<Time>,
+    mut commands: Commands,
     mut shots: MessageWriter<Fired>,
     mut players: ResMut<Players>,
     mut turn: ResMut<Turn>,
@@ -142,7 +180,11 @@ fn fire(
     tanks: Query<(Entity, &Tank, &Transform)>,
     dots: Query<(Entity, &TrailDot)>,
 ) {
-    if requests.read().count() == 0 || turn.is_shot() {
+    let Phase::Ready(wait) = turn.phase else {
+        return;
+    };
+    if wait > 0.0 {
+        turn.phase = Phase::Ready(wait - time.delta_secs());
         return;
     }
     let current = tanks.iter().find(|(_, tank, _)| tank.player == turn.player);
@@ -175,6 +217,7 @@ fn wait_for_calm(
     mut wind: ResMut<Wind>,
     mut blasts: MessageReader<Blast>,
     mut next_state: ResMut<NextState<AppState>>,
+    director: Res<Director>,
     moving: Query<(), Or<(With<Shell>, With<Clump>)>>,
     tanks: Query<(&Tank, &Velocity)>,
 ) {
@@ -182,8 +225,10 @@ fn wait_for_calm(
     let Phase::Shot { elapsed, calm } = turn.phase else {
         return;
     };
-    let is_moving =
-        has_blast || !moving.is_empty() || tanks.iter().any(|(_, body)| body.linear.length() > 0.3);
+    let is_moving = has_blast
+        || director.is_busy()
+        || !moving.is_empty()
+        || tanks.iter().any(|(_, body)| body.linear.length() > 0.3);
     let elapsed = elapsed + time.delta_secs();
     let is_calm = !is_moving || elapsed > LONGEST_SHOT;
     let calm = if is_calm {

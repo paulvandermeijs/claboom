@@ -25,7 +25,7 @@ const BARREL: f32 = 1.35 * SCALE;
 /// The pivot of the barrel, above the centre of the body.
 const PIVOT: Vec3 = Vec3::new(0.0, 0.5 * SCALE, 0.0);
 /// Speed of a shell at full power.
-const MUZZLE_SPEED: f32 = 23.0;
+const MUZZLE_SPEED: f32 = 27.0;
 
 pub struct TankPlugin;
 

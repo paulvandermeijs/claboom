@@ -8,18 +8,18 @@ use rand::RngExt;
 
 use crate::{
     AppState,
-    physics::{BODY_RADIUS, GRAVITY, TIME_STEP},
+    ballistics::Range,
     players::{Brain, Players},
     shell::Wind,
     tank::Tank,
-    terrain::{HALF_WIDTH, Terrain},
+    terrain::Terrain,
     turn::{FireRequest, Turn},
     weapons::Weapon,
 };
 
-const TRIES: u32 = 140;
+const TRIES: u32 = 260;
 /// Aiming error of the first shot in a round, in degrees.
-const FIRST_ERROR: f32 = 7.0;
+const FIRST_ERROR: f32 = 5.5;
 /// How fast the barrel swings, in degrees per second.
 const SWING: f32 = 55.0;
 
@@ -85,6 +85,11 @@ fn think(
         return;
     };
 
+    let range = Range {
+        wind: wind.0,
+        terrain: &terrain,
+        tanks: Vec::new(),
+    };
     let mut rng = rand::rng();
     let mut best = (
         f32::MAX,
@@ -103,7 +108,7 @@ fn think(
             power: aim.power,
             ..tank.clone()
         };
-        let landing = fly(shot.muzzle(body.translation), wind.0, &terrain);
+        let landing = range.fly(shot.muzzle(body.translation), 0.24).position;
         let miss = landing.distance(target.translation);
         let is_suicide = landing.distance(body.translation) < 3.0;
         let miss = if is_suicide { miss + 50.0 } else { miss };
@@ -145,21 +150,6 @@ fn choose_weapon(miss: f32, shots_fired: u32, rng: &mut impl RngExt) -> Weapon {
     }
 }
 
-/// Follows a shell until it touches the ground.
-fn fly((mut position, mut velocity): (Vec3, Vec3), wind: f32, terrain: &Terrain) -> Vec3 {
-    let step = TIME_STEP * 2.0;
-    for _ in 0..400 {
-        velocity += Vec3::new(wind, -GRAVITY, 0.0) * step;
-        position += velocity * step;
-        let is_outside = position.x.abs() > HALF_WIDTH + 1.0 || position.y < 0.0;
-        if is_outside || terrain.distance(position) < BODY_RADIUS * 0.3 {
-            break;
-        }
-    }
-
-    position
-}
-
 /// Swings the barrel to the planned angle and fires when it gets there.
 fn aim(
     time: Res<Time>,
@@ -185,22 +175,5 @@ fn aim(
         requests.write(FireRequest);
         plan.shot = None;
         plan.shots_fired += 1;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn imagined_shell_drifts_with_the_wind() {
-        let terrain = Terrain::new(crate::terrain::Theme::Meadow, 1);
-        let start = (Vec3::new(0.0, 12.0, 0.0), Vec3::Y * 5.0);
-
-        let left = fly(start, -4.0, &terrain);
-        let right = fly(start, 4.0, &terrain);
-
-        assert!(left.x < -1.0);
-        assert!(right.x > 1.0);
     }
 }

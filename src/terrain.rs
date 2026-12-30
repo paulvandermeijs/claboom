@@ -21,7 +21,7 @@ use crate::{
 };
 
 /// The world runs from `-HALF_WIDTH` to `HALF_WIDTH` along `x`.
-pub const HALF_WIDTH: f32 = 18.0;
+pub const HALF_WIDTH: f32 = 27.0;
 /// Clay below this height cannot be removed, so there is always a landscape.
 pub const FLOOR: f32 = 0.7;
 
