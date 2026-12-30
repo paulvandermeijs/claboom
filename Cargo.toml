@@ -43,5 +43,7 @@ strip = true
 [profile.wasm]
 inherits = "release"
 opt-level = "s"
+# Full LTO needs a lot of memory for a small gain.
+lto = "thin"
 # wasm-bindgen reads a section that stripping removes, and strips the rest.
 strip = false
