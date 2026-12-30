@@ -15,6 +15,9 @@ const CELL: f32 = 0.17;
 const FRONT: f32 = 1.7;
 const BACK: f32 = -3.0;
 const TOP: f32 = 18.0;
+/// The clay sags outwards below this height, by at most this much.
+const FOOT_HEIGHT: f32 = 3.4;
+const FOOT: f32 = 2.6;
 /// The highest and lowest ground a landscape starts with.
 const HILLS: std::ops::RangeInclusive<f32> = 2.2..=12.5;
 
@@ -37,7 +40,7 @@ impl Theme {
     }
 
     /// Layers of clay from the surface down.
-    fn layers(self) -> [Paint; 5] {
+    pub fn layers(self) -> [Paint; 5] {
         use Paint::{Cream, Grass, Ochre, Orange, Plum, Slate, Teal, Terracotta, White};
         match self {
             Self::Meadow => [Grass, Terracotta, Ochre, Plum, Slate],
@@ -49,8 +52,8 @@ impl Theme {
 
 pub fn sculpt(theme: Theme, seed: u32) -> Field {
     let heights = Heights::new(seed);
-    let min = Vec3::new(-HALF_WIDTH - 1.0, -0.6, BACK - 0.6);
-    let max = Vec3::new(HALF_WIDTH + 1.0, TOP, FRONT + 0.6);
+    let min = Vec3::new(-HALF_WIDTH - 2.0, -0.6, BACK - 0.6);
+    let max = Vec3::new(HALF_WIDTH + 2.0, TOP, FRONT + FOOT + 0.6);
 
     Field::sculpt(min, max, CELL, |p| {
         let height = heights.at(p.x) + 0.25 * value_noise(p * 0.6, seed + 9);
@@ -58,7 +61,7 @@ pub fn sculpt(theme: Theme, seed: u32) -> Field {
         // Dividing by the length of the gradient turns a height into a distance.
         let hills = -depth / (1.0 + heights.slope(p.x).powi(2)).sqrt();
         let lumps = 0.2 * value_noise(p * 0.7, seed + 5) + 0.05 * value_noise(p * 1.9, seed + 6);
-        let block = block(p) + lumps;
+        let block = block(sag(p, seed)) + lumps;
         let distance = shapes::smooth_intersection(hills, block, 0.9);
 
         (distance, layer(theme, p, depth, seed))
@@ -108,6 +111,25 @@ impl Heights {
     }
 }
 
+/// Pulls a point back to where it was before the clay sagged under its own
+/// weight. It bulges unevenly at the front and a little at the sides.
+fn sag(p: Vec3, seed: u32) -> Vec3 {
+    let low = (1.0 - p.y / FOOT_HEIGHT).clamp(0.0, 1.0);
+    // The very edge curls back in, like dough that does not stick.
+    let curl = (1.0 - p.y / 0.55).clamp(0.0, 1.0).powi(2) * 0.4;
+    let folds = value_noise(Vec3::new(p.x * 0.42, 0.0, 1.5), seed + 31);
+    let toes = value_noise(Vec3::new(p.x * 1.15, 0.0, 7.5), seed + 32);
+    let bulge = low * low * (1.35 + 0.75 * folds + 0.35 * toes) - curl;
+    let to_front = (p.z / FRONT).clamp(0.0, 1.0);
+    let to_side = ((p.x.abs() - HALF_WIDTH + 3.0) / 3.0).clamp(0.0, 1.0);
+
+    Vec3::new(
+        p.x - p.x.signum() * to_side * bulge.min(1.0) * 0.6,
+        p.y,
+        p.z - to_front * bulge,
+    )
+}
+
 fn block(p: Vec3) -> f32 {
     let center = Vec3::new(0.0, TOP * 0.5 - 1.5, f32::midpoint(FRONT, BACK));
     let half = Vec3::new(HALF_WIDTH, TOP * 0.5 + 1.1, (FRONT - BACK) * 0.5);
@@ -140,6 +162,20 @@ mod tests {
             let height = field.surface(x as f32, 0.0).expect("clay everywhere");
             assert!((1.0..16.0).contains(&height));
         }
+    }
+
+    #[test]
+    fn clay_sags_outwards_near_the_table() {
+        let field = sculpt(Theme::Meadow, 3);
+        let front = |x: f32, y: f32| {
+            (0..60)
+                .map(|step| 5.0 - step as f32 * 0.1)
+                .find(|z| field.sample(Vec3::new(x, y, *z)) < 0.0)
+                .expect("clay behind the front")
+        };
+        let bulges = (-20..=20).filter(|x| front(*x as f32, 0.7) > front(*x as f32, 2.0));
+
+        assert!(bulges.count() > 30);
     }
 
     #[test]

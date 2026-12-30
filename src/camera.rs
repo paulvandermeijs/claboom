@@ -30,8 +30,8 @@ use view::View;
 pub const CUE: f32 = 1.0;
 
 /// Where the tripod stands and what it is aimed at.
-const HOME: Vec3 = Vec3::new(0.0, 15.5, 70.0);
-const HOME_TARGET: Vec3 = Vec3::new(0.0, 11.0, 0.0);
+const HOME: Vec3 = Vec3::new(0.0, 21.0, 69.0);
+const HOME_TARGET: Vec3 = Vec3::new(0.0, 10.6, 0.0);
 /// What must fit on screen from the tripod, whatever its shape.
 const HOME_SIZE: Vec2 = Vec2::new(57.0, 32.0);
 

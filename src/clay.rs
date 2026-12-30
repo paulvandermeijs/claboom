@@ -69,8 +69,8 @@ fn create_materials(
     mut clays: ResMut<Assets<ClayMaterial>>,
     mut standards: ResMut<Assets<StandardMaterial>>,
 ) {
-    let ground = clays.add(clay(Vec4::new(0.13, 1.0, 0.75, 1.2), 0.34, 0.16));
-    let piece = clays.add(clay(Vec4::new(0.035, 0.8, 2.6, 1.0), 0.25, 0.22));
+    let ground = clays.add(clay(Vec4::new(0.13, 0.86, 0.75, 1.2), 0.34, 0.16));
+    let piece = clays.add(clay(Vec4::new(0.035, 0.75, 2.6, 1.0), 0.25, 0.22));
     let backdrop = clays.add(clay(Vec4::new(0.025, 0.0, 0.35, 0.3), 0.0, 0.0));
     let bead = standards.add(StandardMaterial {
         base_color: Color::srgb(0.03, 0.025, 0.02),

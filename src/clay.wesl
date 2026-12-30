@@ -11,7 +11,7 @@ import bevy_pbr::render::{
 };
 
 struct Clay {
-    // Depth of the marks, amount of fingerprints, marks per unit, uneven tint.
+    // Depth of the marks, share of places without a fingerprint, marks per unit, uneven tint.
     marks: vec4<f32>,
     // Wax, grime in the hollows, stop-motion seed, strength of the boil.
     finish: vec4<f32>,
@@ -47,11 +47,13 @@ fn fbm(p: vec3<f32>) -> f32 {
     return noise(p) * 0.55 + noise(p * 2.03 + 7.1) * 0.28 + noise(p * 4.11 + 3.7) * 0.17;
 }
 
-// A few loops of fine ridges. Ridges finer than about two pixels would
-// shimmer, so they fade out with distance.
+// Here and there a fingertip: a shallow oval dent with soft ridges that loop
+// around its core. The ridges fade out before they are too fine for the
+// screen, where they would look like scratches; the dent stays.
+const RIDGES: f32 = 52.0;
+
 fn fingerprints(p: vec3<f32>, pixel: f32) -> f32 {
-    let per_pixel = pixel * 74.0 / 6.2831;
-    if clay.marks.y <= 0.0 || per_pixel >= 0.45 {
+    if clay.marks.y <= 0.0 {
         return 0.0;
     }
     let base = floor(p - 0.5);
@@ -69,16 +71,19 @@ fn fingerprints(p: vec3<f32>, pixel: f32) -> f32 {
             delta = d;
         }
     }
-    if nearest >= 0.1764 || hash(id + 11.3) < 0.55 {
+    if nearest >= 0.1764 || hash(id + 11.3) < clay.marks.y {
         return 0.0;
     }
     let angle = hash(id + 5.1) * 6.2831;
-    let along = vec3(cos(angle), sin(angle) * 0.6, sin(angle));
-    let stretched = delta + along * dot(delta, along) * 0.8;
-    let whorl = length(stretched) + 0.05 * noise(p * 5.0) + 0.02 * noise(p * 13.0);
-    let ridge = (0.5 + 0.5 * sin(whorl * 74.0)) * (1.0 - smoothstep(0.2, 0.45, per_pixel));
-    let breakup = smoothstep(-0.25, 0.45, noise(p * 7.0 + 2.0));
-    return ridge * breakup * (1.0 - smoothstep(0.16, 0.42, sqrt(nearest))) * 0.6;
+    let across = vec3(cos(angle), sin(angle), 0.0);
+    let oval = length(delta + across * dot(delta, across) * 0.45);
+    let pad = 1.0 - smoothstep(0.12, 0.4, oval);
+    // The loops lean over a little, as on a real finger.
+    let whorl = length(delta + across * (0.7 * dot(delta, across) + 0.05)) + 0.035 * noise(p * 3.5);
+    let per_pixel = pixel * RIDGES / 6.2831;
+    let ridges = sin(whorl * RIDGES) * (1.0 - smoothstep(0.07, 0.2, per_pixel));
+    let pressure = smoothstep(-0.7, 0.3, noise(p * 3.0 + 2.0));
+    return pad * (ridges * 0.13 * pressure - 0.28);
 }
 
 // Height of the marks at a point of the piece. The finest layer is only
@@ -89,8 +94,8 @@ fn marks(p: vec3<f32>, pixel: f32) -> f32 {
     let smudge = fbm(vec3(q.x + 0.3 * drift, (q.y + 0.4 * drift) * 1.35, q.z));
     let press = smoothstep(0.1, 0.7, noise(q * 0.9 + 17.0)) * -0.75;
     let ragged = noise(q * 6.0) + 0.2 * noise(q * 19.0);
-    let nicks = smoothstep(0.45, 0.95, ragged) * -0.16 * (1.0 - smoothstep(0.05, 0.2, pixel));
-    let prints = fingerprints(q * 0.9, pixel) * clay.marks.y;
+    let nicks = smoothstep(0.45, 0.95, ragged) * -0.1 * (1.0 - smoothstep(0.05, 0.2, pixel));
+    let prints = fingerprints(q * 0.9, pixel * 0.9);
     // Every stop-motion frame the clay looks touched again.
     let touched = noise(q * 1.7 + clay.finish.z * vec3(3.17, 1.91, 2.53)) * clay.finish.w;
     return smudge + press + nicks + prints + touched;

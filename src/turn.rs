@@ -14,9 +14,10 @@ use crate::{
     clay::ClayMaterials,
     lumps::Lumps,
     players::Players,
-    shell::{Fired, Shell, ShellSpawner, TrailDot, Wind},
+    shell::{Fired, Shell, ShellSpawner, Wind},
     tank::{self, Tank, TankModels},
     terrain::{Clump, HALF_WIDTH, Terrain, Theme},
+    trail::{self, Loose, TrailDot},
 };
 
 const STRONGEST_WIND: f32 = 4.0;
@@ -180,7 +181,7 @@ fn fire(
     lumps: Res<Lumps>,
     materials: Res<ClayMaterials>,
     tanks: Query<(Entity, &Tank, &Transform)>,
-    dots: Query<(Entity, &TrailDot)>,
+    dots: Query<(Entity, &TrailDot), Without<Loose>>,
 ) {
     let Phase::Ready(wait) = turn.phase else {
         return;
@@ -193,9 +194,7 @@ fn fire(
     let Some((entity, tank, pose)) = current else {
         return;
     };
-    for (dot, _) in dots.iter().filter(|(_, dot)| dot.0 == turn.player) {
-        commands.entity(dot).despawn();
-    }
+    trail::release(&mut commands, dots.iter(), turn.player);
     let weapon = players.0[turn.player].use_weapon();
     let spawner = ShellSpawner {
         lumps: &lumps,

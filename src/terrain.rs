@@ -4,6 +4,7 @@
 //! tunnelled and added to. What loses its footing comes down.
 
 mod clumps;
+mod foot;
 mod landscape;
 
 use std::ops::Range;
@@ -34,7 +35,7 @@ pub struct TerrainPlugin;
 
 impl Plugin for TerrainPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(clumps::plugin).add_systems(
+        app.add_plugins((clumps::plugin, foot::plugin)).add_systems(
             FixedUpdate,
             rebuild_slices
                 .run_if(resource_exists::<Terrain>)
@@ -47,6 +48,9 @@ impl Plugin for TerrainPlugin {
 #[derive(Resource)]
 pub struct Terrain {
     pub theme: Theme,
+    seed: u32,
+    /// Whether the table around it has been laid out.
+    is_dressed: bool,
     field: Field,
     stale: Vec<bool>,
     may_have_loose_pieces: bool,
@@ -60,6 +64,8 @@ impl Terrain {
 
         Self {
             theme,
+            seed,
+            is_dressed: false,
             field,
             stale,
             may_have_loose_pieces: false,

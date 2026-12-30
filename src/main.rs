@@ -25,6 +25,7 @@ mod stop_motion;
 mod tank;
 mod terrain;
 mod title;
+mod trail;
 mod turn;
 mod ui;
 mod weapons;
@@ -69,6 +70,7 @@ fn main() -> AppExit {
         .add_plugins((
             tank::TankPlugin,
             shell::ShellPlugin,
+            trail::TrailPlugin,
             blast::BlastPlugin,
             effects::EffectsPlugin,
             turn::TurnPlugin,

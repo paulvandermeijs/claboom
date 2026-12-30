@@ -3,25 +3,22 @@
 //! Flies shells through the wind and carries out what each weapon does until
 //! it bursts.
 
-use bevy::{light::NotShadowCaster, prelude::*};
+use bevy::prelude::*;
 use bevy_rapier3d::prelude::*;
 
 use crate::{
     AppState,
     blast::Blast,
     clay::ClayMaterials,
-    effects::Puff,
     lumps::Lumps,
     physics::{self, TIME_STEP},
-    sculpt::Paint,
     stop_motion::Puppet,
     tank::Tank,
     terrain::{HALF_WIDTH, Terrain},
+    trail::{self, TrailDot},
     weapons::{Behaviour, Weapon},
 };
 
-/// Seconds between the dots a shell leaves behind.
-const TRAIL_INTERVAL: f32 = 0.07;
 const ROLLING_TIME: f32 = 4.0;
 const DIG_SPEED: f32 = 6.5;
 const DIG_TIME: f32 = 0.75;
@@ -59,10 +56,6 @@ pub struct Shell {
     age: f32,
     phase: Phase,
 }
-
-/// A dot in the air that shows where the last shot of a player went.
-#[derive(Component)]
-pub struct TrailDot(pub usize);
 
 #[derive(Clone, Copy, PartialEq)]
 enum Phase {
@@ -264,21 +257,16 @@ fn leave_trail(
             commands.entity(entity).despawn();
             continue;
         }
-        let dot = |age: f32| (age / TRAIL_INTERVAL) as u32;
+        let dot = |age: f32| (age / trail::INTERVAL) as u32;
         let is_due = dot(shell.age) != dot(shell.age - TIME_STEP);
         if shell.phase != Phase::Flying || !is_due {
             continue;
         }
-        commands.spawn((
-            TrailDot(shell.owner),
-            DespawnOnExit(AppState::Battle),
-            Puff::staying(0.11),
-            // A trail is a drawing in the air, not something on the set.
-            NotShadowCaster,
-            Mesh3d(lumps.mesh(Paint::White, 1)),
-            MeshMaterial3d(materials.piece.clone()),
-            pose.with_scale(Vec3::ZERO),
-        ));
+        let dot = TrailDot {
+            player: shell.owner,
+            age: shell.age,
+        };
+        trail::spawn_dot(&mut commands, &lumps, &materials, dot, position);
     }
 }
 
