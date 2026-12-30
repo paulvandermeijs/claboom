@@ -3,7 +3,7 @@
 //! Flies shells through the wind and carries out what each weapon does until
 //! it bursts.
 
-use bevy::prelude::*;
+use bevy::{light::NotShadowCaster, prelude::*};
 use bevy_rapier3d::prelude::*;
 
 use crate::{
@@ -273,6 +273,8 @@ fn leave_trail(
             TrailDot(shell.owner),
             DespawnOnExit(AppState::Battle),
             Puff::staying(0.11),
+            // A trail is a drawing in the air, not something on the set.
+            NotShadowCaster,
             Mesh3d(lumps.mesh(Paint::White, 1)),
             MeshMaterial3d(materials.piece.clone()),
             pose.with_scale(Vec3::ZERO),

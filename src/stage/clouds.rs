@@ -2,7 +2,7 @@
 //!
 //! Clouds on invisible threads that drift with the wind.
 
-use bevy::prelude::*;
+use bevy::{light::NotShadowCaster, prelude::*};
 
 use crate::{
     clay::ClayMaterials,
@@ -42,6 +42,8 @@ fn hang_clouds(
     for (index, (x, y, size)) in CLOUDS.into_iter().enumerate() {
         commands.spawn((
             Cloud,
+            // On the paper behind them, their shadows look like darker clouds.
+            NotShadowCaster,
             Mesh3d(meshes.add(sculpt_cloud(index as u32))),
             MeshMaterial3d(materials.piece.clone()),
             Transform::from_xyz(x, y, -5.0 - (index % 2) as f32 * 1.5)
