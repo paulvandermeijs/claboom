@@ -1,6 +1,6 @@
-//! # Menu and scores
+//! # Menu
 //!
-//! The screens before and between the rounds.
+//! The screen before a game: one sheet of cardboard to choose who plays.
 
 use bevy::{
     prelude::*,
@@ -9,11 +9,14 @@ use bevy::{
 
 use crate::{
     AppState,
+    pieces::{Art, Number, Sheet, UNIT, area, button, ink, number, piece},
     players::{MAX_PLAYERS, Players},
     terrain::{Terrain, Theme},
     turn::Round,
-    ui::{self, ButtonStyle},
 };
+
+/// Middle of the row of buttons on the sheet.
+const ROW: f32 = 145.0;
 
 pub struct MenuPlugin;
 
@@ -21,14 +24,9 @@ impl Plugin for MenuPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Setup>()
             .add_systems(OnEnter(AppState::Menu), (lay_landscape, open_menu))
-            .add_systems(OnEnter(AppState::Scores), open_scores)
             .add_systems(
                 Update,
-                (
-                    show_counts.run_if(in_state(AppState::Menu)),
-                    start_with_keyboard
-                        .run_if(in_state(AppState::Menu).or_else(in_state(AppState::Scores))),
-                ),
+                (show_counts, start_with_keyboard).run_if(in_state(AppState::Menu)),
             );
     }
 }
@@ -82,151 +80,69 @@ fn lay_landscape(mut commands: Commands, mut round: ResMut<Round>) {
     commands.insert_resource(Terrain::new(Theme::default(), 3));
 }
 
-fn open_menu(mut commands: Commands) {
-    commands.spawn((
-        screen(AppState::Menu, JustifyContent::FlexEnd),
-        children![
-            (
-                Node {
-                    column_gap: px(14),
-                    ..default()
-                },
-                children![
-                    counter("Players", Group::Humans),
-                    counter("Computers", Group::Computers),
-                ],
-            ),
-            (
-                ui::button("Play", 40.0, ButtonStyle::Action),
-                observe(start_game),
-            ),
-        ],
-    ));
-}
-
-fn counter(name: &str, group: Group) -> impl Bundle {
-    let step = move |step: isize| {
-        observe(move |_: On<Activate>, mut setup: ResMut<Setup>| setup.change(group, step))
-    };
-
-    (
-        ui::card(),
-        children![
-            ui::label(name, 24.0),
-            (ui::button("-", 24.0, ButtonStyle::Quiet), step(-1)),
-            (group, ui::label("0", 28.0)),
-            (ui::button("+", 24.0, ButtonStyle::Quiet), step(1)),
-        ],
-    )
-}
-
-fn show_counts(setup: Res<Setup>, mut counts: Query<(&Group, &mut Text)>) {
-    for (group, mut text) in &mut counts {
-        let count = match group {
-            Group::Humans => setup.humans,
-            Group::Computers => setup.computers,
-        };
-        text.set_if_neq(Text::new(count.to_string()));
-    }
-}
-
-fn start_game(_: On<Activate>, mut commands: Commands, setup: Res<Setup>) {
-    commands.insert_resource(Players::new(setup.humans, setup.computers));
-    commands.set_state(AppState::Battle);
-}
-
-fn open_scores(mut commands: Commands, players: Res<Players>, round: Res<Round>) {
-    let winner = round.winner.and_then(|index| players.0.get(index));
-    let headline = match winner {
-        Some(winner) if winner.name == "You" => "You win the round!".to_string(),
-        Some(winner) => format!("{} wins the round!", winner.name),
-        None => "Nobody is left!".to_string(),
-    };
-    let mut ranking: Vec<_> = players.0.iter().collect();
-    ranking.sort_by_key(|player| std::cmp::Reverse(player.score));
-    let (mut node, background, shadow) = ui::card();
-    node.flex_direction = FlexDirection::Column;
-    node.row_gap = px(10);
-    node.padding = UiRect::axes(px(44), px(26));
-
+fn open_menu(mut commands: Commands, art: Res<Art>) {
+    let size = Sheet::Menu.size();
+    let board = piece(&art, Sheet::Menu, 0, (0.0, 0.0), Color::WHITE);
     commands
-        .spawn(screen(AppState::Scores, JustifyContent::Center))
-        .with_children(|screen| {
-            screen
-                .spawn((node, background, shadow))
-                .with_children(|card| {
-                    card.spawn(ui::label(headline, 44.0));
-                    for player in ranking {
-                        card.spawn((
-                            Node {
-                                width: px(330),
-                                column_gap: px(14),
-                                align_items: AlignItems::Center,
-                                ..default()
-                            },
-                            children![
-                                ui::dot(player.paint, 24.0),
-                                ui::label(player.name.clone(), 28.0),
-                                Node {
-                                    flex_grow: 1.0,
-                                    ..default()
-                                },
-                                ui::label(player.score.to_string(), 28.0),
-                            ],
-                        ));
-                    }
-                });
-            screen.spawn((
-                Node {
-                    column_gap: px(14),
-                    ..default()
-                },
-                children![
-                    (
-                        ui::button("Menu", 30.0, ButtonStyle::Quiet),
-                        observe(|_: On<Activate>, mut commands: Commands| {
-                            commands.set_state(AppState::Menu);
-                        }),
-                    ),
-                    (
-                        ui::button("Next round", 30.0, ButtonStyle::Action),
-                        observe(|_: On<Activate>, mut commands: Commands| {
-                            commands.set_state(AppState::Battle);
-                        }),
-                    ),
-                ],
+        .spawn((
+            DespawnOnExit(AppState::Menu),
+            Pickable::IGNORE,
+            Node {
+                top: auto(),
+                left: percent(50),
+                bottom: px(-8),
+                margin: UiRect::left(px(-size.x * 0.5 * UNIT)),
+                ..area((0.0, 0.0), size)
+            },
+            children![board],
+        ))
+        .with_children(|board| {
+            for (group, x) in [(Group::Humans, 206.0), (Group::Computers, 592.0)] {
+                let gap = if group == Group::Humans { 104.0 } else { 108.0 };
+                board.spawn(step_button(&art, group, -1, x));
+                board.spawn(step_button(&art, group, 1, x + gap));
+                let place = area((x + gap * 0.5, ROW + 10.0), Vec2::ZERO);
+                board.spawn((group, Number::new(ink(), 0.5), place));
+            }
+            board.spawn((
+                button(&art, Sheet::Play, 0, (799.0, 34.0)),
+                observe(start_game),
             ));
         });
 }
 
-fn screen(state: AppState, justify_content: JustifyContent) -> impl Bundle {
+fn step_button(art: &Art, group: Group, step: isize, x: f32) -> impl Bundle + use<> {
+    let half = Sheet::Steps.size() * 0.5;
+    let frame = usize::from(step > 0);
+
     (
-        DespawnOnExit(state),
-        Node {
-            width: percent(100),
-            height: percent(100),
-            flex_direction: FlexDirection::Column,
-            row_gap: px(18),
-            padding: UiRect::bottom(px(34)),
-            align_items: AlignItems::Center,
-            justify_content,
-            ..default()
-        },
+        button(art, Sheet::Steps, frame, (x - half.x, ROW - half.y)),
+        observe(move |_: On<Activate>, mut setup: ResMut<Setup>| setup.change(group, step)),
     )
 }
 
-fn start_with_keyboard(
-    mut commands: Commands,
-    keys: Res<ButtonInput<KeyCode>>,
-    state: Res<State<AppState>>,
-    setup: Res<Setup>,
-) {
-    if !keys.just_pressed(KeyCode::Enter) {
-        return;
+fn show_counts(setup: Res<Setup>, mut counts: Query<(&Group, &mut Number)>) {
+    for (group, mut number) in &mut counts {
+        let count = match group {
+            Group::Humans => setup.humans,
+            Group::Computers => setup.computers,
+        };
+        number::write(&mut number, count.to_string());
     }
-    if *state.get() == AppState::Menu {
-        commands.insert_resource(Players::new(setup.humans, setup.computers));
+}
+
+fn start_game(_: On<Activate>, mut commands: Commands, setup: Res<Setup>) {
+    start(&mut commands, *setup);
+}
+
+fn start_with_keyboard(mut commands: Commands, keys: Res<ButtonInput<KeyCode>>, setup: Res<Setup>) {
+    if keys.just_pressed(KeyCode::Enter) {
+        start(&mut commands, *setup);
     }
+}
+
+fn start(commands: &mut Commands, setup: Setup) {
+    commands.insert_resource(Players::new(setup.humans, setup.computers));
     commands.set_state(AppState::Battle);
 }
 

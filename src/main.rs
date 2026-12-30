@@ -16,7 +16,9 @@ mod lumps;
 mod menu;
 mod noise;
 mod physics;
+mod pieces;
 mod players;
+mod scores;
 mod sculpt;
 mod shell;
 mod sound;
@@ -27,7 +29,6 @@ mod terrain;
 mod title;
 mod trail;
 mod turn;
-mod ui;
 mod weapons;
 
 use bevy::prelude::*;
@@ -81,7 +82,8 @@ fn main() -> AppExit {
             hud::HudPlugin,
             menu::MenuPlugin,
             sound::SoundPlugin,
-            ui::plugin,
+            pieces::plugin,
+            scores::plugin,
             title::plugin,
             capture::plugin,
         ))

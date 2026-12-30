@@ -2,7 +2,7 @@
 
 A turn-based artillery game in the spirit of Scorched Earth, sculpted in clay. Tanks take turns lobbing shells over a layered landscape that is scooped out, tunnelled and piled up as they play.
 
-It is written in Rust with [Bevy](https://bevy.org) and [Rapier](https://rapier.rs). Every model, sound and landscape is made by code. The only asset files are the typeface and the pictures of the clay interface, which a script bakes.
+It is written in Rust with [Bevy](https://bevy.org) and [Rapier](https://rapier.rs). Every model, sound and landscape is made by code. The only asset files are the typeface and the pictures of the interface, which a script bakes.
 
 ## Installation
 
@@ -40,11 +40,11 @@ web/build.sh
 
 ### Interface
 
-The clay of the interface is drawn by `tools/clay_ui` and baked into `assets/ui`. Bake it again after a change:
+The cardboard and clay of the interface is drawn by `tools/ui_art` and baked into `assets/ui`. Bake it again after a change:
 
 ```bash
 pip install numpy scipy pillow
-python3 tools/clay_ui/bake.py
+python3 tools/ui_art/bake.py
 ```
 
 ### Pictures

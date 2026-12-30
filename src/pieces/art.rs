@@ -1,7 +1,7 @@
 //! # Art
 //!
-//! The baked pictures of clay. Some sheets hold a row of replacement parts,
-//! as a stop-motion animator would sculpt them.
+//! The baked pictures of cardboard and clay. Some sheets hold a row of
+//! replacement parts, as a stop-motion animator would make them.
 
 use bevy::{
     asset::RenderAssetUsages,
@@ -22,51 +22,90 @@ const WORDS: [&str; 13] = [
     "Roller", "Digger", "Mud pie", "Claboom",
 ];
 
+/// The winners on the sheet with headlines, after the one for nobody.
+const WINNERS: [&str; 10] = [
+    "You", "Bluebell", "Mustard", "Grape", "Minty", "Player 1", "Player 2", "Player 3", "Player 4",
+    "Player 5",
+];
+
+/// The frames of a plate: bare, and a coat of paint to lay over it.
+pub const BARE: usize = 0;
+pub const PAINT: usize = 1;
+
 /// One picture file.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[repr(u8)]
 pub enum Sheet {
     Arrow,
+    Back,
     Badges,
     Ball,
+    Banner,
     Console,
     Digits,
     Disc,
     Faces,
     Fire,
+    Headlines,
     Heads,
     Health,
     Info,
+    Menu,
     Needle,
+    Next,
+    Pin,
     Plate,
+    Play,
     Ring,
+    Score,
     Shells,
+    Steps,
     Words,
 }
 
 impl Sheet {
-    const ALL: [(Self, &'static [u8]); 16] = [
+    const ALL: [(Self, &'static [u8]); 25] = [
         (Self::Arrow, include_bytes!("../../assets/ui/arrow.png")),
+        (Self::Back, include_bytes!("../../assets/ui/back.png")),
         (Self::Badges, include_bytes!("../../assets/ui/badges.png")),
         (Self::Ball, include_bytes!("../../assets/ui/ball.png")),
+        (Self::Banner, include_bytes!("../../assets/ui/banner.png")),
         (Self::Console, include_bytes!("../../assets/ui/console.png")),
         (Self::Digits, include_bytes!("../../assets/ui/digits.png")),
         (Self::Disc, include_bytes!("../../assets/ui/disc.png")),
         (Self::Faces, include_bytes!("../../assets/ui/faces.png")),
         (Self::Fire, include_bytes!("../../assets/ui/fire.png")),
+        (
+            Self::Headlines,
+            include_bytes!("../../assets/ui/headlines.png"),
+        ),
         (Self::Heads, include_bytes!("../../assets/ui/heads.png")),
         (Self::Health, include_bytes!("../../assets/ui/health.png")),
         (Self::Info, include_bytes!("../../assets/ui/info.png")),
+        (Self::Menu, include_bytes!("../../assets/ui/menu.png")),
         (Self::Needle, include_bytes!("../../assets/ui/needle.png")),
+        (Self::Next, include_bytes!("../../assets/ui/next.png")),
+        (Self::Pin, include_bytes!("../../assets/ui/pin.png")),
         (Self::Plate, include_bytes!("../../assets/ui/plate.png")),
+        (Self::Play, include_bytes!("../../assets/ui/play.png")),
         (Self::Ring, include_bytes!("../../assets/ui/ring.png")),
+        (Self::Score, include_bytes!("../../assets/ui/score.png")),
         (Self::Shells, include_bytes!("../../assets/ui/shells.png")),
+        (Self::Steps, include_bytes!("../../assets/ui/steps.png")),
         (Self::Words, include_bytes!("../../assets/ui/words.png")),
     ];
 
     /// Size of one frame, as drawn.
     pub const fn size(self) -> Vec2 {
         match self {
+            Self::Back => Vec2::new(250.0, 150.0),
+            Self::Banner => Vec2::new(800.0, 144.0),
+            Self::Headlines => Vec2::new(640.0, 72.0),
+            Self::Menu => Vec2::new(1080.0, 240.0),
+            Self::Next => Vec2::new(360.0, 150.0),
+            Self::Play => Vec2::new(230.0, 190.0),
+            Self::Score => Vec2::new(470.0, 128.0),
+            Self::Steps => Vec2::splat(64.0),
             Self::Arrow => Vec2::new(100.0, 76.0),
             Self::Badges => Vec2::splat(32.0),
             Self::Ball => Vec2::splat(30.0),
@@ -76,9 +115,10 @@ impl Sheet {
             Self::Faces | Self::Heads => Vec2::new(100.0, 120.0),
             Self::Fire => Vec2::new(220.0, 180.0),
             Self::Health => Vec2::new(150.0, 30.0),
-            Self::Info => Vec2::new(310.0, 130.0),
+            Self::Info => Vec2::new(310.0, 136.0),
             Self::Needle => Vec2::new(180.0, 110.0),
-            Self::Plate => Vec2::new(290.0, 130.0),
+            Self::Pin => Vec2::splat(24.0),
+            Self::Plate => Vec2::new(290.0, 136.0),
             Self::Ring => Vec2::splat(90.0),
             Self::Shells => Vec2::new(72.0, 80.0),
             Self::Words => Vec2::new(150.0, 44.0),
@@ -91,6 +131,7 @@ impl Sheet {
             Self::Badges => 3,
             Self::Digits => 12,
             Self::Needle => 6,
+            Self::Steps => 2,
             Self::Shells => 7,
             _ => 1,
         };
@@ -113,6 +154,13 @@ impl Art {
 
 pub fn plugin(app: &mut App) {
     app.add_systems(Startup, load);
+}
+
+/// The frame that announces the winner of a round, if there is one.
+pub fn headline_frame(winner: Option<&str>) -> usize {
+    let place = winner.and_then(|name| WINNERS.iter().position(|known| *known == name));
+
+    place.map_or(0, |place| place + 1)
 }
 
 /// The frame of a word on its sheet.
@@ -197,7 +245,7 @@ fn halve(pixels: &[u8], (width, height): (usize, usize)) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::weapons::Weapon;
+    use crate::{players::Players, weapons::Weapon};
 
     #[test]
     fn sheets_are_listed_in_order_and_hold_whole_frames() {
@@ -217,6 +265,16 @@ mod tests {
                 .iter()
                 .all(|weapon| word_frame(weapon.name()).is_some())
         );
+    }
+
+    #[test]
+    fn every_winner_has_a_headline() {
+        let one_human = Players::new(1, 4);
+        let five_humans = Players::new(5, 0);
+        for player in one_human.0.iter().chain(&five_humans.0) {
+            assert!(headline_frame(Some(&player.name)) > 0, "{}", player.name);
+        }
+        assert_eq!(headline_frame(None), 0);
     }
 
     #[test]

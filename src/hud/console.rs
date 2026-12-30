@@ -1,25 +1,21 @@
 //! # Console
 //!
-//! One slab of clay with a dial for the angle, balls for the power, a hollow
+//! One sheet of cardboard with a dial for the angle, discs for the power, a hole
 //! for every weapon and the fire button.
 
 use bevy::{
     picking::hover::Hovered,
     prelude::*,
-    ui::Pressed,
     ui_widgets::{Activate, Button, observe},
 };
 
-use super::{
-    UNIT, area,
-    art::{Art, Sheet, word_frame},
-    ink,
-    number::{self, Number},
-    piece, show_frame, show_tint, visible_if,
-};
 use crate::{
     AppState,
     controls::{drag_angle, is_human_aiming, set_aim},
+    pieces::{
+        Art, Number, Sheet, UNIT, area, ink, number, piece, show_frame, show_tint, visible_if,
+        word_frame,
+    },
     players::Players,
     sculpt::Paint,
     tank::Tank,
@@ -34,8 +30,8 @@ const DIAL_CORNER: Vec2 = Vec2::new(44.0, 46.0);
 const DIAL_SIZE: Vec2 = Vec2::new(212.0, 160.0);
 /// Degrees between two needles on the sheet.
 const NEEDLE_STEP: f32 = 5.0;
-const BALLS: usize = 10;
-/// Where the row of balls starts, and how long it is.
+const DISCS: usize = 10;
+/// Where the row of discs starts, and how long it is.
 const POWER_START: f32 = 295.5;
 const POWER_LENGTH: f32 = 270.0;
 
@@ -52,11 +48,11 @@ enum Readout {
     Power,
 }
 
-/// One of the balls that show the power.
+/// One of the discs that show the power.
 #[derive(Component)]
-struct PowerBall(usize);
+struct PowerDisc(usize);
 
-/// The button in the hollow of a weapon.
+/// The button in the hole of a weapon.
 #[derive(Component)]
 struct Slot(Weapon);
 
@@ -81,8 +77,7 @@ pub fn plugin(app: &mut App) {
     app.add_systems(OnEnter(AppState::Battle), spawn.after(start_round))
         .add_systems(
             Update,
-            (show_console, show_aim, show_weapons, press_buttons)
-                .run_if(in_state(AppState::Battle)),
+            (show_console, show_aim, show_weapons).run_if(in_state(AppState::Battle)),
         );
 }
 
@@ -96,7 +91,7 @@ fn spawn(mut commands: Commands, art: Res<Art>) {
     frame.left = percent(50);
     frame.margin = UiRect::left(px(-size.x * 0.5 * UNIT));
     // Low enough to leave the foot of the landscape in sight.
-    frame.bottom = px(-14);
+    frame.bottom = px(-8);
 
     commands
         .spawn((
@@ -108,20 +103,22 @@ fn spawn(mut commands: Commands, art: Res<Art>) {
         .with_children(|console| {
             let hub = (HUB.x - 90.0, HUB.y - 86.0);
             console.spawn((Needle, piece(&art, Sheet::Needle, 0, hub, plain)));
+            let pin = (HUB.x - 11.0, HUB.y - 11.0);
+            console.spawn(piece(&art, Sheet::Pin, 0, pin, plain));
             console.spawn((
                 Readout::Angle,
                 Number::new(ink(), 0.5),
-                area((HUB.x, 200.0), Vec2::ZERO),
+                area((HUB.x, 198.0), Vec2::ZERO),
             ));
             console.spawn((
                 Readout::Power,
                 Number::new(ink(), 1.0),
                 area((568.0, 123.0), Vec2::ZERO),
             ));
-            for index in 0..BALLS {
+            for index in 0..DISCS {
                 let place = (309.0 + index as f32 * 27.0 - 14.0, 142.0);
-                let ball = piece(&art, Sheet::Ball, 0, place, ball_tint(index));
-                console.spawn((PowerBall(index), ball));
+                let disc = piece(&art, Sheet::Ball, 0, place, disc_tint(index));
+                console.spawn((PowerDisc(index), disc));
             }
             console
                 .spawn((Handle::Angle, area(DIAL_CORNER.into(), DIAL_SIZE)))
@@ -155,7 +152,7 @@ fn spawn(mut commands: Commands, art: Res<Art>) {
         });
 }
 
-/// Where a part lies that is centred on the hollow of a weapon.
+/// Where a part lies that is centred on the hole of a weapon.
 fn slot_place(index: usize, sheet: Sheet) -> (f32, f32) {
     let size = sheet.size();
 
@@ -260,8 +257,8 @@ fn dial_angle(share: Vec2) -> f32 {
 }
 
 /// From yellow to red.
-fn ball_tint(index: usize) -> Color {
-    let share = index as f32 / (BALLS - 1) as f32;
+fn disc_tint(index: usize) -> Color {
+    let share = index as f32 / (DISCS - 1) as f32;
     let tint = Paint::Yellow.linear().lerp(Paint::Red.linear(), share);
 
     Color::linear_rgb(tint.x, tint.y, tint.z)
@@ -284,7 +281,7 @@ fn show_aim(
     tanks: Query<&Tank>,
     mut needles: Query<&mut ImageNode, With<Needle>>,
     mut readouts: Query<(&Readout, &mut Number)>,
-    mut balls: Query<(&PowerBall, &mut UiTransform, &mut Visibility)>,
+    mut discs: Query<(&PowerDisc, &mut UiTransform, &mut Visibility)>,
 ) {
     let tank = tanks.iter().find(|tank| tank.player == turn.player);
     let (Some(tank), Some(player)) = (tank, players.0.get(turn.player)) else {
@@ -302,10 +299,10 @@ fn show_aim(
         };
         number::write(&mut number, text);
     }
-    for (ball, mut transform, mut visibility) in &mut balls {
-        let share = ball_share(tank.power, ball.0);
+    for (disc, mut transform, mut visibility) in &mut discs {
+        let share = disc_share(tank.power, disc.0);
         visibility.set_if_neq(visible_if(share > 0.0));
-        let full = 0.92 + ball.0 as f32 * 0.036;
+        let full = 0.92 + disc.0 as f32 * 0.036;
         let scale = Vec2::splat(full * (0.4 + 0.6 * share));
         if transform.scale != scale {
             transform.scale = scale;
@@ -313,9 +310,9 @@ fn show_aim(
     }
 }
 
-/// How much of a ball is there: the last one grows with the power.
-fn ball_share(power: f32, index: usize) -> f32 {
-    (power / 100.0 * BALLS as f32 - index as f32).clamp(0.0, 1.0)
+/// How much of a disc is there: the last one grows with the power.
+fn disc_share(power: f32, index: usize) -> f32 {
+    (power / 100.0 * DISCS as f32 - index as f32).clamp(0.0, 1.0)
 }
 
 fn show_weapons(
@@ -355,30 +352,15 @@ fn show_weapons(
     }
 }
 
-/// Buttons are pushed into the clay, and rise a little under the pointer.
-fn press_buttons(mut buttons: Query<(&Hovered, Has<Pressed>, &mut UiTransform), With<Button>>) {
-    for (hovered, is_pressed, mut transform) in &mut buttons {
-        let scale = match (is_pressed, hovered.get()) {
-            (true, _) => 0.93,
-            (false, true) => 1.04,
-            (false, false) => 1.0,
-        };
-        let scale = Vec2::splat(scale);
-        if transform.scale != scale {
-            transform.scale = scale;
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn the_last_ball_grows_with_the_power() {
-        assert!((ball_share(65.0, 5) - 1.0).abs() < 1e-4);
-        assert!((ball_share(65.0, 6) - 0.5).abs() < 1e-4);
-        assert!(ball_share(65.0, 7).abs() < 1e-4);
+    fn the_last_disc_grows_with_the_power() {
+        assert!((disc_share(65.0, 5) - 1.0).abs() < 1e-4);
+        assert!((disc_share(65.0, 6) - 0.5).abs() < 1e-4);
+        assert!(disc_share(65.0, 7).abs() < 1e-4);
     }
 
     #[test]

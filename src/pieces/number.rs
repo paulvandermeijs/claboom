@@ -1,6 +1,6 @@
 //! # Numbers
 //!
-//! Numbers put together from digits of clay.
+//! Numbers put together from printed digits.
 
 use bevy::prelude::*;
 
@@ -59,7 +59,7 @@ pub fn write(number: &mut Mut<Number>, text: String) {
     }
 }
 
-/// Changes the clay of a number, but only touches it when it changes.
+/// Changes the ink of a number, but only touches it when it changes.
 pub fn paint(number: &mut Mut<Number>, tint: Color) {
     if number.tint != tint {
         number.tint = tint;
