@@ -38,6 +38,21 @@ pub fn is_human_aiming(turn: &Turn, players: &Players) -> bool {
     is_human && turn.is_aiming(turn.player)
 }
 
+pub fn set_aim(tank: &mut Tank, change: impl Fn(&mut Tank)) {
+    change(tank);
+    tank.angle = tank.angle.clamp(0.0, 180.0);
+    tank.power = tank.power.clamp(5.0, 100.0);
+}
+
+/// Angle of a drag; below the horizon it sticks to the nearest side.
+pub fn drag_angle(pull: Vec2) -> f32 {
+    let angle = pull.to_angle().to_degrees();
+    match angle {
+        angle if angle < -90.0 => 180.0,
+        angle => angle.max(0.0),
+    }
+}
+
 // Helper functions
 
 fn use_keyboard(
@@ -125,21 +140,6 @@ fn aim_at_pointer(
         tank.angle = drag_angle(pull);
         tank.power = pull.length() / (window.height() * FULL_DRAG) * 100.0;
     });
-}
-
-/// Angle of a drag; below the horizon it sticks to the nearest side.
-fn drag_angle(pull: Vec2) -> f32 {
-    let angle = pull.to_angle().to_degrees();
-    match angle {
-        angle if angle < -90.0 => 180.0,
-        angle => angle.max(0.0),
-    }
-}
-
-fn set_aim(tank: &mut Tank, change: impl Fn(&mut Tank)) {
-    change(tank);
-    tank.angle = tank.angle.clamp(0.0, 180.0);
-    tank.power = tank.power.clamp(5.0, 100.0);
 }
 
 #[cfg(test)]

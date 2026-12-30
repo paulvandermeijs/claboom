@@ -2,7 +2,7 @@
 
 A turn-based artillery game in the spirit of Scorched Earth, sculpted in clay. Tanks take turns lobbing shells over a layered landscape that is scooped out, tunnelled and piled up as they play.
 
-It is written in Rust with [Bevy](https://bevy.org) and [Rapier](https://rapier.rs). Every model, sound and landscape is made by code; there are no asset files besides the typeface.
+It is written in Rust with [Bevy](https://bevy.org) and [Rapier](https://rapier.rs). Every model, sound and landscape is made by code. The only asset files are the typeface and the pictures of the clay interface, which a script bakes.
 
 ## Installation
 
@@ -20,13 +20,13 @@ Start the game:
 cargo run --release
 ```
 
-| Action          | Keyboard             | Mouse or touch               |
-| --------------- | -------------------- | ---------------------------- |
-| Aim             | Left and right arrow | Drag away from your tank     |
-| Power           | Up and down arrow    | Drag further from your tank  |
-| Aim precisely   | Hold Shift           |                              |
-| Choose a weapon | Q and E              | Arrows next to the weapon    |
-| Fire            | Space                | Fire button                  |
+| Action          | Keyboard             | Mouse or touch                                  |
+| --------------- | -------------------- | ----------------------------------------------- |
+| Aim             | Left and right arrow | Drag away from your tank, or turn the dial      |
+| Power           | Up and down arrow    | Drag further from your tank, or along the balls |
+| Aim precisely   | Hold Shift           |                                                 |
+| Choose a weapon | Q and E              | Tap a weapon in the console                     |
+| Fire            | Space                | Fire button                                     |
 
 ### Browser
 
@@ -36,6 +36,15 @@ Build the browser version into `dist/` and serve it with any static file server:
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version "$(cargo pkgid wasm-bindgen | cut -d@ -f2)"
 web/build.sh
+```
+
+### Interface
+
+The clay of the interface is drawn by `tools/clay_ui` and baked into `assets/ui`. Bake it again after a change:
+
+```bash
+pip install numpy scipy pillow
+python3 tools/clay_ui/bake.py
 ```
 
 ### Pictures

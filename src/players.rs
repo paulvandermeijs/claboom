@@ -75,6 +75,13 @@ impl Player {
         weapon
     }
 
+    /// Selects a weapon, unless it has run out.
+    pub fn select_weapon(&mut self, weapon: Weapon) {
+        if self.can_fire(weapon) {
+            self.weapon = weapon;
+        }
+    }
+
     /// Selects the next weapon that still has a shot, `step` places along.
     pub fn cycle_weapon(&mut self, step: isize) {
         let count = Weapon::ALL.len() as isize;
